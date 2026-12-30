@@ -80,7 +80,7 @@ main {
 .sides { display: flex; align-items: center; gap: 10px; font-size: 11px; line-height: 14px; color: var(--quiet); padding: 7px 4px 0; }
 .sides i { flex: 1; height: 1px; background: var(--line); }
 .film {
-  position: absolute; transform: translate(-50%, -50%); height: 44px; min-width: 60px; padding: 0 5px;
+  position: absolute; transform: translate(-50%, -50%); height: 44px; min-width: 44px; padding: 0 2px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
   border-radius: 12px; white-space: nowrap; font-size: 13px; line-height: 15px;
   color: var(--clash); transition: color .25s ease, background-color .25s ease;
@@ -94,14 +94,16 @@ main {
 .film[data-state="fits"] { color: var(--text); font-weight: 600; }
 .film[data-state="fits"] .dot { background: #fff; box-shadow: inset 0 0 0 1.5px #fff, 0 0 12px 3px rgba(255,255,255,.45); }
 .film[data-own="true"] .dot::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid currentColor; }
-.film[aria-pressed="true"] { background: var(--raised); }
+/* The shadow widens the highlight without making the tap area overlap a neighbour. */
+.film[aria-pressed="true"] { background: var(--raised); box-shadow: 0 0 0 4px var(--raised); }
 /* The rating sits beside the dot, so the name keeps its place and width. */
 .film .mark { position: absolute; top: 3px; left: calc(50% + 13px); font-size: 12px; line-height: 14px; }
 .quietline { font-size: 12px; line-height: 1.35; color: var(--quiet); text-align: center; padding: 8px 0 10px; }
 
 .panel { background: var(--card); border-radius: 18px; padding: 16px; }
 .panel h2 { font-size: 18px; line-height: 1.3; font-weight: 600; }
-.panel .rules { font-size: 14px; color: var(--soft); margin-top: 2px; }
+.panel .about { font-size: 15px; line-height: 1.35; margin-top: 4px; }
+.panel .rules { font-size: 14px; color: var(--soft); margin-top: 8px; }
 .reasons { list-style: none; margin: 12px 0 16px; display: grid; gap: 12px; }
 .reasons li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; }
 .sign { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--quiet); color: var(--text); font-weight: 600; line-height: 21px; text-align: center; }
@@ -145,6 +147,9 @@ h1 { font-size: 30px; line-height: 1.2; font-weight: 700; padding: 4px 0; }
 .stepper button:disabled { opacity: .35; }
 .stepper output { font-size: 20px; font-weight: 600; }
 .stepper input { text-align: center; }
+.good { padding: 14px 16px 16px; border-top: 1px solid var(--line); }
+.good h2 { font-size: 15px; line-height: 1.35; font-weight: 600; }
+.good p { font-size: 15px; line-height: 1.4; color: var(--soft); margin-top: 2px; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px 16px 16px; border-top: 1px solid var(--line); }
 .btn { min-height: 46px; border-radius: 12px; background: var(--raised); text-align: center; font-size: 15px; padding: 6px 10px; width: 100%; }
 .btn.main { background: var(--text); color: #000; font-weight: 600; }
@@ -242,16 +247,16 @@ dialog textarea { background: var(--raised); }
 
 // colour and contrast run 0-5. Placed by judgement from Fujifilm's film descriptions.
 const FILMS = [
-  { id: "velvia",    name: "Velvia",         colour: 5,   contrast: 4,   x: 300, y: 48 },
-  { id: "astia",     name: "Astia",          colour: 4,   contrast: 2,   x: 80,  y: 92 },
+  { id: "velvia",    name: "Velvia",         colour: 5,   contrast: 4,   x: 284, y: 48 },
+  { id: "astia",     name: "Astia",          colour: 3,   contrast: 2,   x: 80,  y: 104 },
   { id: "provia",    name: "Provia",         colour: 3.5, contrast: 3,   x: 178, y: 88 },
-  { id: "nostalgic", name: "Nostalgic Neg",  colour: 3,   contrast: 2,   x: 96,  y: 142, amber: true },
+  { id: "nostalgic", name: "Nostalgic Neg",  colour: 3,   contrast: 2,   x: 96,  y: 152, amber: true },
   { id: "reala",     name: "Reala Ace",      colour: 3,   contrast: 3,   x: 208, y: 132 },
-  { id: "classicneg",name: "Classic Neg",    colour: 3,   contrast: 4,   x: 300, y: 112 },
+  { id: "classicneg",name: "Classic Neg",    colour: 3,   contrast: 4,   x: 284, y: 112 },
   { id: "chrome",    name: "Classic Chrome", colour: 2,   contrast: 3.5, x: 238, y: 182 },
   { id: "eterna",    name: "Eterna",         colour: 1,   contrast: 1,   x: 70,  y: 206 },
-  { id: "bleach",    name: "Bleach Bypass",  colour: 0.5, contrast: 5,   x: 296, y: 232 },
-  { id: "mono",      name: "Monochrome",     colour: 0,   contrast: 3,   x: 142, y: 276, bw: true },
+  { id: "bleach",    name: "Bleach Bypass",  colour: 0.5, contrast: 5,   x: 312, y: 232 },
+  { id: "mono",      name: "Monochrome",     colour: 0,   contrast: 3,   x: 170, y: 276, bw: true },
   { id: "acros",     name: "Acros",          colour: 0,   contrast: 3.5, x: 236, y: 276, bw: true }
 ];
 
@@ -273,7 +278,7 @@ const SLOTS = [
 const EVIDENCE = [
   { slot: "C2", film: "chrome",     text: "A recipe you own, Herzawg Chrome, uses this film with nearly the same settings." },
   { slot: "C3", film: "classicneg", text: "A recipe you own, Fujipunk, uses this film with a similar cold setup (4000K, B+4)." },
-  { slot: "C4", film: "acros",      text: "A recipe you own, Documentary, uses this film with the same Highlights and Shadows." }
+  { slot: "C4", film: "acros",      text: "A recipe you own, Documentary, uses this film (with the red filter) and the same Highlights and Shadows." }
 ];
 
 const sg = n => (n > 0 ? "+" : "") + n;
@@ -322,6 +327,29 @@ function judge(film, slot) {
 }
 /* ===== END OF DATA AND RULES ===== */
 
+// What each film does, in plain words. Shown at the top of the panel.
+const FILM_WORDS = {
+  velvia: "The most colourful film, with strong light and dark. Made for landscapes and nature.",
+  provia: "The normal, balanced film. Works for almost anything.",
+  astia: "Softer colour and softer light and dark. Kind to faces.",
+  chrome: "Calm, quiet colours with deeper shadows. A magazine or documentary feel.",
+  reala: "Colours close to real life, with fairly firm light and dark.",
+  classicneg: "Hard light and dark with colour like old printed photos. Nostalgic.",
+  nostalgic: "Amber glow in the bright parts, rich shadows. Like an old photo album.",
+  eterna: "Soft and quiet, like a scene from a film.",
+  bleach: "Very little colour, very hard light and dark. Gritty.",
+  acros: "Black and white with fine detail and crisp edges.",
+  mono: "Plain black and white."
+};
+
+// What works well per slot. Shown at the end of each slot card.
+const GOOD_TO_KNOW = {
+  C1: "The fixed 4350K keeps skin the same from photo to photo. Keep ISO at 640 or higher.",
+  C2: "Made for hard midday sun. The saved exposure is for bright sun, so indoors or at night the screen goes black until you use a slower shutter. Keep ISO at 640 or higher.",
+  C3: "Only after dark. 4000K turns warm street lights into teal and orange, but turns daylight photos blue. Keep ISO at 640 or higher.",
+  C4: "It doesn't make a scene scary by itself. It works with one hard light, deep shadows and something half hidden. In soft, even light it looks moody instead. Shoot it dark."
+};
+
 const START_RATINGS = {
   C2: {
     classicneg: { rating: "love", note: "" },
@@ -359,6 +387,7 @@ const GRAINS = ["Off", "Weak, Small", "Weak, Large", "Strong, Small", "Strong, L
 const RATINGS = [["love", "Love it", "\u2665\uFE0E", "you love it"], ["works", "Works", "\u2713", "works for you"], ["no", "Not for me", "\u2715", "not for you"]];
 const STATE_WORDS = { fits: "fits", try: "worth a try", clashes: "clashes" };
 const MAP_WIDTH = 360; // the x positions above were drawn on a map this wide
+const EDGE = 54; // keeps the longest film name clear of the sides on narrow phones
 
 /* ===== SMALL HELPERS ===== */
 
@@ -507,7 +536,7 @@ function verdict(film, item) {
 
 function buildMap() {
   for (const f of FILMS) {
-    const b = button("", "film", () => tapFilm(f.id), { style: `left:${(f.x / MAP_WIDTH) * 100}%;top:${f.y}px` });
+    const b = button("", "film", () => tapFilm(f.id), { style: `left:clamp(${EDGE}px, ${(f.x / MAP_WIDTH) * 100}%, 100% - ${EDGE}px);top:${f.y}px` });
     b.append(el("span", { class: "dot" }), el("span", {}, f.name), el("span", { class: "mark" }));
     filmButtons[f.id] = b;
     $("map").append(b);
@@ -574,7 +603,8 @@ function drawPanel() {
   const note = el("textarea", { id: "note", rows: "2", maxlength: "300", placeholder: "For example: great with red neon", oninput: e => { setRating(item.id, film.id, { note: e.target.value }); grow(e.target); } });
   note.value = ratingOf(item.id, film.id).note;
   panel.replaceChildren(...[
-    el("h2", {}, `${labelOf(item)} with ${film.name}: ${v.wordsFor}`), rulesLine,
+    el("h2", {}, `${labelOf(item)} with ${film.name}: ${v.wordsFor}`),
+    el("p", { class: "about" }, FILM_WORDS[film.id]), rulesLine,
     el("ul", { class: "reasons" }, reasons),
     el("div", { class: "choices", role: "group", "aria-label": "Your rating" }, rate),
     el("label", { for: "note" }, "Your note"), note].filter(Boolean));
@@ -733,6 +763,7 @@ function makeCard(item) {
       listControl(FILMS.map(f => [f.id, f.name]), () => item.film, v => { item.film = v; }, "Film")),
     SETTINGS.map(d => settingRow(item, d)),
     row(item, "Starting exposure", () => item.start, [], textControl(item, "start", "Starting exposure", 120)),
+    slot ? el("div", { class: "good" }, el("h2", {}, "Good to know"), el("p", {}, GOOD_TO_KNOW[item.id])) : null,
     slot ? null : row(item, "Note", () => item.note, [], textControl(item, "note", "Note", 500, true)),
     slot ? null : el("div", { class: "actions" },
       button("Show on map", "btn main", () => { state.view = item.id; save(); openTab("map", true); }),
