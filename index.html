@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Film Map</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Nothing from outside may load, and nothing may be sent out. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Film Map">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #000;
+  --map: #0b0b0c;
+  --card: #1c1c1e;
+  --raised: #2c2c2e;
+  --line: #38383a;
+  --text: #f5f5f7;
+  --soft: #aeaeb2;
+  --quiet: #8e8e93;
+  --clash: #737378;
+  --bar: 52px;
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.4 -apple-system, system-ui, sans-serif;
+  overflow-wrap: anywhere; touch-action: manipulation;
+}
+button, input, select, textarea { font: inherit; color: inherit; margin: 0; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; min-height: 44px; }
+input, select, textarea {
+  width: 100%; min-height: 44px; font-size: 16px; padding: 10px 12px;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 10px;
+}
+select { appearance: none; -webkit-appearance: none; }
+textarea { display: block; resize: none; line-height: 1.35; }
+::placeholder { color: var(--quiet); opacity: 1; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+h1, h2, p, ul { margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+/* Keeps scrolling text from showing behind the clock and the notch. */
+.notch { position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: var(--top); background: var(--bg); }
+main {
+  max-width: 480px; margin: 0 auto;
+  padding: calc(var(--top) + 8px) calc(16px + env(safe-area-inset-right, 0px)) calc(var(--bar) + var(--bottom) + 24px) calc(16px + env(safe-area-inset-left, 0px));
+}
+.hint { font-size: 13px; line-height: 1.3; text-align: center; background: var(--card); border-radius: 10px; padding: 8px; margin-bottom: 8px; }
+
+/* Map */
+.slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.slot { height: 54px; border-radius: 12px; background: var(--card); text-align: center; padding: 0 4px; }
+.slot b { display: block; font-size: 16px; line-height: 1.25; font-weight: 600; color: var(--soft); }
+.slot span { display: block; font-size: 11px; line-height: 1.3; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot[aria-pressed="true"] { background: var(--text); }
+.slot[aria-pressed="true"] b, .slot[aria-pressed="true"] span { color: #000; }
+.showing { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.showing p { flex: 1; min-width: 0; font-size: 14px; line-height: 1.25; color: var(--soft); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.showing b { color: var(--text); font-weight: 600; }
+.more { min-width: 48px; text-align: right; padding: 0 4px 0 12px; font-size: 15px; }
+.more[aria-pressed="true"] { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+
+.map { position: relative; height: 322px; background: var(--map); border: 1px solid var(--card); border-radius: 18px; overflow: hidden; }
+.end { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; line-height: 14px; color: var(--quiet); pointer-events: none; }
+.end.up { top: 7px; } .end.down { bottom: 5px; }
+.sides { display: flex; align-items: center; gap: 10px; font-size: 11px; line-height: 14px; color: var(--quiet); padding: 7px 4px 0; }
+.sides i { flex: 1; height: 1px; background: var(--line); }
+.film {
+  position: absolute; transform: translate(-50%, -50%); height: 44px; min-width: 60px; padding: 0 5px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  border-radius: 12px; white-space: nowrap; font-size: 13px; line-height: 15px;
+  color: var(--clash); transition: color .25s ease, background-color .25s ease;
+}
+.film .dot {
+  width: 9px; height: 9px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--clash);
+  position: relative; transition: background-color .25s ease, box-shadow .25s ease;
+}
+.film[data-state="try"] { color: #a8a8ad; }
+.film[data-state="try"] .dot { background: #8a8a8f; box-shadow: inset 0 0 0 1.5px #8a8a8f; }
+.film[data-state="fits"] { color: var(--text); font-weight: 600; }
+.film[data-state="fits"] .dot { background: #fff; box-shadow: inset 0 0 0 1.5px #fff, 0 0 12px 3px rgba(255,255,255,.45); }
+.film[data-own="true"] .dot::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid currentColor; }
+.film[aria-pressed="true"] { background: var(--raised); }
+/* The rating sits beside the dot, so the name keeps its place and width. */
+.film .mark { position: absolute; top: 3px; left: calc(50% + 13px); font-size: 12px; line-height: 14px; }
+.quietline { font-size: 12px; line-height: 1.35; color: var(--quiet); text-align: center; padding: 8px 0 10px; }
+
+.panel { background: var(--card); border-radius: 18px; padding: 16px; }
+.panel h2 { font-size: 18px; line-height: 1.3; font-weight: 600; }
+.panel .rules { font-size: 14px; color: var(--soft); margin-top: 2px; }
+.reasons { list-style: none; margin: 12px 0 16px; display: grid; gap: 12px; }
+.reasons li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; }
+.sign { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--quiet); color: var(--text); font-weight: 600; line-height: 21px; text-align: center; }
+.sign.plus { background: var(--text); border-color: var(--text); color: #000; }
+.reasons p { font-size: 15px; line-height: 1.35; }
+.reasons small { display: block; font-size: 13px; line-height: 1.35; color: var(--quiet); margin-top: 1px; }
+.choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.choice { min-height: 44px; border-radius: 10px; background: var(--raised); text-align: center; font-size: 15px; padding: 4px; }
+.choice[aria-pressed="true"] { background: var(--text); color: #000; font-weight: 600; }
+.panel label { display: block; font-size: 13px; color: var(--quiet); margin: 14px 0 6px; }
+.key { list-style: none; display: grid; gap: 10px; margin-top: 12px; font-size: 14px; color: var(--soft); }
+.key li { display: flex; align-items: center; gap: 12px; }
+.key .film { position: static; transform: none; min-width: 20px; width: 20px; height: 20px; padding: 0; }
+
+/* Slots and Recipes */
+h1 { font-size: 30px; line-height: 1.2; font-weight: 700; padding: 4px 0; }
+.lead { font-size: 14px; color: var(--soft); margin-bottom: 14px; }
+.titleline { display: flex; align-items: center; justify-content: space-between; }
+.card { background: var(--card); border-radius: 16px; margin-bottom: 12px; overflow: hidden; }
+.cardhead { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; }
+.cardhead .badge { font-weight: 700; font-size: 18px; width: 30px; flex: none; }
+.cardhead .words { flex: 1; min-width: 0; }
+.cardhead b { display: block; font-size: 17px; line-height: 1.3; font-weight: 600; }
+.cardhead span { display: block; font-size: 14px; line-height: 1.35; color: var(--soft); }
+.chev { flex: none; width: 9px; height: 9px; border-right: 2px solid var(--quiet); border-bottom: 2px solid var(--quiet); transform: rotate(45deg) translate(-2px, -2px); transition: transform .2s ease; }
+[aria-expanded="true"] > .chev { transform: rotate(225deg) translate(-2px, -2px); }
+.rowhead { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 15px; }
+.rowhead .name { flex: none; max-width: 50%; color: var(--soft); }
+.rowhead .value { flex: 1; min-width: 0; text-align: right; }
+.rowhead .value.none { color: var(--quiet); }
+.rowhead[aria-expanded="true"] { background: var(--raised); }
+.rowbody { padding: 12px 16px 16px; background: #232325; display: grid; gap: 12px; }
+.rowbody p { font-size: 15px; line-height: 1.4; }
+.rowbody p.fine { font-size: 13px; color: var(--quiet); }
+.rowbody input, .rowbody textarea, .rowbody select { background: #333336; border-color: #48484a; }
+.rowbody select { padding-right: 36px; background: #333336 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23aeaeb2' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 14px center; }
+.rowbody .choice { background: #3a3a3c; }
+.rowbody .choice[aria-pressed="true"] { background: var(--text); }
+.stepper { display: grid; grid-template-columns: 64px 1fr 64px; gap: 8px; align-items: center; text-align: center; }
+.stepper button { height: 48px; border-radius: 10px; background: #3a3a3c; text-align: center; font-size: 22px; }
+.stepper button:disabled { opacity: .35; }
+.stepper output { font-size: 20px; font-weight: 600; }
+.stepper input { text-align: center; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px 16px 16px; border-top: 1px solid var(--line); }
+.btn { min-height: 46px; border-radius: 12px; background: var(--raised); text-align: center; font-size: 15px; padding: 6px 10px; width: 100%; }
+.btn.main { background: var(--text); color: #000; font-weight: 600; }
+.actions .main { grid-column: 1 / -1; }
+.btn:disabled { opacity: .4; }
+.btn.plain { background: none; color: var(--soft); }
+.backup { margin-top: 28px; }
+.backup h2 { font-size: 20px; line-height: 1.3; }
+.backup p { font-size: 14px; color: var(--soft); margin: 4px 0 12px; }
+.stack { display: grid; gap: 8px; }
+
+/* Bottom sheet for questions */
+dialog {
+  width: 100%; max-width: 480px; margin: auto auto 0; border: 0; color: var(--text); background: var(--card);
+  border-radius: 20px 20px 0 0; padding: 22px 16px calc(var(--bottom) + 16px); max-height: calc(100dvh - var(--top) - 24px); overflow-y: auto;
+}
+dialog::backdrop { background: rgba(0,0,0,.6); }
+dialog h2 { font-size: 19px; line-height: 1.3; font-weight: 600; }
+dialog .text { font-size: 15px; color: var(--soft); margin-top: 6px; white-space: pre-line; }
+dialog .stack { margin-top: 18px; }
+dialog .btn { min-height: 50px; font-size: 16px; }
+dialog textarea { background: var(--raised); }
+.filebtn { position: relative; display: grid; place-items: center; }
+.filebtn input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+
+.tabs {
+  position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; background: #121213; border-top: 1px solid var(--card);
+  padding: 0 calc(8px + env(safe-area-inset-right, 0px)) var(--bottom) calc(8px + env(safe-area-inset-left, 0px));
+  display: flex; justify-content: center;
+}
+.tabs button { flex: 1; max-width: 160px; height: var(--bar); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: var(--quiet); }
+.tabs button[aria-current="page"] { color: var(--text); font-weight: 600; }
+.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.toast {
+  position: fixed; z-index: 6; left: 16px; right: 16px; bottom: calc(var(--bar) + var(--bottom) + 12px); margin: 0 auto; width: fit-content; max-width: 420px;
+  background: var(--text); color: #000; font-size: 14px; line-height: 1.35; padding: 10px 16px; border-radius: 12px; text-align: center;
+}
+.toast:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="notch" aria-hidden="true"></div>
+<main>
+  <p class="hint" id="hint" hidden>Add to Home Screen first, then start rating</p>
+
+  <section id="tab-map" aria-label="Map">
+    <div class="slots" id="slotButtons" role="group" aria-label="Custom slot"></div>
+    <div class="showing"><p id="showing"></p><button class="more" id="more" type="button" aria-haspopup="dialog">More</button></div>
+    <div class="map" id="map">
+      <div class="end up">Strong colour</div>
+      <div class="end down">No colour</div>
+    </div>
+    <div class="sides"><span>Soft light and dark</span><i></i><span>Hard light and dark</span></div>
+    <p class="quietline">A starting point, not a rule. Some scenes will surprise you.</p>
+    <div class="panel" id="panel"></div>
+  </section>
+
+  <section id="tab-slots" aria-label="Slots" hidden>
+    <h1>Slots</h1>
+    <p class="lead">Changing something here does not change your camera. It only changes this app.</p>
+    <div id="slotCards"></div>
+  </section>
+
+  <section id="tab-recipes" aria-label="Recipes" hidden>
+    <div class="titleline"><h1>Recipes</h1><button class="more" id="addRecipe" type="button">Add</button></div>
+    <p class="lead">Settings to keep for later.</p>
+    <div id="recipeCards"></div>
+    <div class="backup">
+      <h2>Backup</h2>
+      <p>Deleting Film Map from your home screen also deletes everything in it. Save a backup first.</p>
+      <div class="stack">
+        <button class="btn main" id="saveBackup" type="button">Save a backup</button>
+        <button class="btn" id="copyBackup" type="button">Copy as text</button>
+        <button class="btn" id="restoreBackup" type="button">Restore a backup</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<nav class="tabs" aria-label="Screens">
+  <button type="button" data-tab="map"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="2.2"/><circle cx="17.5" cy="9.5" r="2.2"/><circle cx="9.5" cy="17.5" r="2.2"/></svg>Map</button>
+  <button type="button" data-tab="slots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.4"/><circle cx="8" cy="16" r="2.4"/></svg>Slots</button>
+  <button type="button" data-tab="recipes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>Recipes</button>
+</nav>
+
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+
+<script>
+"use strict";
+
+/* ===== DATA AND RULES. Estimates by judgement, not Fujifilm measurements. ===== */
+
+// colour and contrast run 0-5. Placed by judgement from Fujifilm's film descriptions.
+const FILMS = [
+  { id: "velvia",    name: "Velvia",         colour: 5,   contrast: 4,   x: 300, y: 48 },
+  { id: "astia",     name: "Astia",          colour: 4,   contrast: 2,   x: 80,  y: 92 },
+  { id: "provia",    name: "Provia",         colour: 3.5, contrast: 3,   x: 178, y: 88 },
+  { id: "nostalgic", name: "Nostalgic Neg",  colour: 3,   contrast: 2,   x: 96,  y: 142, amber: true },
+  { id: "reala",     name: "Reala Ace",      colour: 3,   contrast: 3,   x: 208, y: 132 },
+  { id: "classicneg",name: "Classic Neg",    colour: 3,   contrast: 4,   x: 300, y: 112 },
+  { id: "chrome",    name: "Classic Chrome", colour: 2,   contrast: 3.5, x: 238, y: 182 },
+  { id: "eterna",    name: "Eterna",         colour: 1,   contrast: 1,   x: 70,  y: 206 },
+  { id: "bleach",    name: "Bleach Bypass",  colour: 0.5, contrast: 5,   x: 296, y: 232 },
+  { id: "mono",      name: "Monochrome",     colour: 0,   contrast: 3,   x: 142, y: 276, bw: true },
+  { id: "acros",     name: "Acros",          colour: 0,   contrast: 3.5, x: 236, y: 276, bw: true }
+];
+
+const SLOTS = [
+  { id: "C1", name: "Portrait", use: "People, soft light, open shade", film: "chrome",
+    s: { dr: 400, wb: "4350K", kelvin: 4350, r: 2, b: -2, highlights: -2, shadows: -0.5, color: 3, sharpness: -2, nr: -4, clarity: -3, grain: "Strong, Large", cce: "Off", fxBlue: "Strong", portraitEnhancer: "Medium" },
+    start: "ISO 640, f/5.6, 1/250" },
+  { id: "C2", name: "Warm Punch", use: "Bright midday sun, street", film: "classicneg",
+    s: { dr: 400, wb: "Auto", kelvin: null, r: 4, b: -5, highlights: -1.5, shadows: 1.5, color: 4, sharpness: 0, nr: -4, clarity: -4, grain: "Strong, Large", cce: "Strong", fxBlue: "Weak", portraitEnhancer: "Off" },
+    start: "ISO 640, f/8, 1/2000" },
+  { id: "C3", name: "Teal Night", use: "Neon and street lights, after dark only", film: "chrome",
+    s: { dr: 400, wb: "4000K", kelvin: 4000, r: -1, b: 4, highlights: 0, shadows: 1, color: 2, sharpness: -4, nr: -4, clarity: -5, grain: "Weak, Small", cce: "Strong", fxBlue: "Strong", portraitEnhancer: "Off" },
+    start: "ISO 3200, f/5.6, 1/60" },
+  { id: "C4", name: "Night Ghost", use: "Dark, colourless, scary", film: "bleach",
+    s: { dr: 100, wb: "Auto", kelvin: null, r: -4, b: 1, highlights: -1, shadows: 2, color: -2, sharpness: -1, nr: -4, clarity: 2, grain: "Strong, Small", cce: "Off", fxBlue: "Weak", portraitEnhancer: "Off" },
+    start: "ISO 3200, f/5.6, 1/60, meter at -1 to -1 2/3" }
+];
+
+const EVIDENCE = [
+  { slot: "C2", film: "chrome",     text: "A recipe you own, Herzawg Chrome, uses this film with nearly the same settings." },
+  { slot: "C3", film: "classicneg", text: "A recipe you own, Fujipunk, uses this film with a similar cold setup (4000K, B+4)." },
+  { slot: "C4", film: "acros",      text: "A recipe you own, Documentary, uses this film with the same Highlights and Shadows." }
+];
+
+const sg = n => (n > 0 ? "+" : "") + n;
+
+function judge(film, slot) {
+  const s = slot.s, out = [];
+  const add = (points, setting, text) => out.push({ points, setting, text });
+  const warmth = (s.r - s.b) + (s.kelvin ? (s.kelvin - 5500) / 250 : 0);
+  const warm = warmth >= 4, cold = warmth <= -4;
+  const hardness = s.highlights + s.shadows + s.clarity / 2;
+  const soft = hardness <= -3, hard = hardness >= 1.5;
+  const color = "Color " + sg(s.color), shad = "Shadows " + sg(s.shadows), clar = "Clarity " + sg(s.clarity);
+  const wb = "White balance " + s.wb + ", R" + sg(s.r) + " B" + sg(s.b);
+
+  if (!film.bw) {
+    if (s.color >= 3 && film.colour >= 5) add(-2, color, "This film is already very colourful and the slot adds a lot more. Strong reds and greens can lose detail.");
+    else if (s.color >= 2 && film.colour >= 5) add(-1, color, "This film is already very colourful, and the slot adds a bit more.");
+    else if (s.color >= 4 && film.colour >= 3.5) add(-1, color, "A colourful film pushed to the maximum. It can look overdone.");
+    if (s.color >= 2 && film.colour >= 1 && film.colour <= 2) add(1, color, "Lifts the film's quiet colours to a healthy level.");
+    if (s.color >= 2 && film.colour < 1) add(-2, color, "The film takes colour away while the slot adds it. They cancel each other out.");
+    if (s.color <= -2 && film.colour <= 2) add(1, color, "Quiet film, less colour. Both pull towards the same drained look.");
+    if (s.color <= -2 && film.colour >= 3.5) add(-2, color, "The slot removes colour, but this film keeps pushing it back.");
+    else if (s.color <= -2 && film.colour >= 3) add(-1, color, "The film still has normal colour, so the drained look gets weaker.");
+    if (film.amber && warm) add(-2, wb, "The film already has an amber glow and the slot adds warmth. The photo can turn yellow.");
+    if (film.amber && cold) add(-2, wb, "The film pulls to amber and the slot pulls to cold. They fight.");
+    if (s.shadows >= 1 && film.contrast >= 5) add(-1, shad, "The film is already very hard. Dark areas can turn fully black.");
+  } else {
+    if (s.shadows >= 1) add(1, shad, "Deep shadows work without colour too. They give black and white its punch.");
+    if (soft) add(1, "Highlights " + sg(s.highlights) + " and " + clar, "Gentle light and dark make a soft black and white.");
+    if (cold && s.color >= 2) add(-2, wb, "This slot is built around its colours, and black and white throws them away.");
+  }
+  if (s.shadows >= 1 && film.contrast <= 1) add(1, shad, "Gives this very soft film the depth it lacks.");
+  if (!film.bw && soft && film.contrast <= 2) add(1, "Highlights " + sg(s.highlights) + " and " + clar, "Soft film on a soft slot. They want the same thing.");
+  if (!film.bw && soft && film.contrast >= 4) add(-1, "Highlights " + sg(s.highlights) + " and " + clar, "The slot wants softness and this film is hard.");
+  if (hard && film.contrast >= 3.5) add(1, shad + " and " + clar, "Hard film on a hard slot. More grit and drama.");
+  if (hard && film.contrast <= 2) add(-1, shad + " and " + clar, "The slot wants grit and this film softens it.");
+  if (s.clarity <= -4 && film.contrast <= 2) add(-1, clar, "A soft film plus a strong glow. Edges can go mushy.");
+  EVIDENCE.filter(e => e.slot === slot.id && e.film === film.id).forEach(e => add(1, "Proven pair", e.text));
+
+  const own = slot.film === film.id;
+  const score = out.reduce((t, r) => t + r.points, 0);
+  const state = own || score >= 1 ? "fits" : score === 0 ? "try" : "clashes";
+  if (own) out.unshift({ points: 0, setting: "Own film", text: "This recipe was made for this film." });
+  if (!out.length) out.push({ points: 0, setting: "No strong push or clash", text: "An all-round film. Nothing helps much, nothing fights." });
+  return { state, own, score, reasons: out };
+}
+/* ===== END OF DATA AND RULES ===== */
+
+const START_RATINGS = {
+  C2: {
+    classicneg: { rating: "love", note: "" },
+    velvia: { rating: "works", note: "Neon at night. Change the exposure first: C2 is saved for bright sun." }
+  },
+  C4: { bleach: { rating: "works", note: "Best with one hard light and deep shadows." } }
+};
+
+const START_RECIPES = [
+  { id: "r1", name: "Warm Titanium", use: "", film: "bleach",
+    s: { dr: 400, wb: "Shade", kelvin: null, r: -3, b: 3, highlights: -0.5, shadows: -1.5, color: -4, sharpness: 1, nr: -4, clarity: 0, grain: "Weak, Small", cce: "Off", fxBlue: "Strong", portraitEnhancer: "" },
+    start: "Meter aim -1/3", note: "" }
+];
+
+const WB_PRESETS = ["Auto", "Auto White Priority", "Auto Ambience Priority", "Daylight", "Shade", "Fluorescent 1", "Fluorescent 2", "Fluorescent 3", "Incandescent", "Underwater", "Custom 1", "Custom 2", "Custom 3"];
+const LEVELS = [["Off", "Off"], ["Weak", "Weak"], ["Strong", "Strong"]];
+const SHIFT = "A small colour push. R+ = redder, B+ = bluer, B- = more yellow.";
+const SETTINGS = [
+  { key: "dr", label: "Dynamic range", type: "pick", options: [[100, "DR100"], [200, "DR200"], [400, "DR400"]], text: "Protects bright areas. DR400 needs ISO 640 or higher, DR200 needs 320." },
+  { key: "wb", label: "White balance", type: "wb", text: "The overall colour of the light. A low number makes daylight photos bluer." },
+  { key: "r", label: "WB shift R", type: "number", min: -9, max: 9, step: 1, text: SHIFT },
+  { key: "b", label: "WB shift B", type: "number", min: -9, max: 9, step: 1, text: SHIFT },
+  { key: "highlights", label: "Highlights", type: "number", min: -2, max: 4, step: 0.5, text: "The bright parts. Higher = harder and brighter. Lower = softer." },
+  { key: "shadows", label: "Shadows", type: "number", min: -2, max: 4, step: 0.5, text: "The dark parts. Higher = darker and deeper. Lower = lighter and softer." },
+  { key: "color", label: "Color", type: "number", min: -4, max: 4, step: 1, text: "How strong the colours are (also called saturation)." },
+  { key: "sharpness", label: "Sharpness", type: "number", min: -4, max: 4, step: 1, text: "How crisp the edges are." },
+  { key: "nr", label: "High ISO NR", type: "number", min: -4, max: 4, step: 1, text: "Noise smoothing. -4 = least smoothing, most natural." },
+  { key: "clarity", label: "Clarity", type: "number", min: -5, max: 5, step: 1, text: "Minus = soft glow. Plus = gritty. Anything but 0 makes saving a photo slower." },
+  { key: "grain", label: "Grain", type: "grain", text: "Film-like texture." },
+  { key: "cce", label: "Color Chrome", type: "pick", options: LEVELS, text: "Makes strong colours deeper and denser." },
+  { key: "fxBlue", label: "FX Blue", type: "pick", options: LEVELS, text: "The same as Color Chrome, only for blues." },
+  { key: "portraitEnhancer", label: "Portrait Enhancer", type: "pick", options: [["Off", "Off"], ["Weak", "Weak"], ["Medium", "Medium"], ["Strong", "Strong"]], canBeEmpty: true, text: "Smooths skin." }
+];
+const GRAINS = ["Off", "Weak, Small", "Weak, Large", "Strong, Small", "Strong, Large"];
+const RATINGS = [["love", "Love it", "\u2665\uFE0E", "you love it"], ["works", "Works", "\u2713", "works for you"], ["no", "Not for me", "\u2715", "not for you"]];
+const STATE_WORDS = { fits: "fits", try: "worth a try", clashes: "clashes" };
+const MAP_WIDTH = 360; // the x positions above were drawn on a map this wide
+
+/* ===== SMALL HELPERS ===== */
+
+const $ = id => document.getElementById(id);
+const copyOf = value => JSON.parse(JSON.stringify(value));
+// Builds elements with plain text only, so names and notes can never act as code.
+function el(tag, props, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (key === "class") node.className = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (key in node && typeof value === "boolean") node[key] = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat().filter(c => c !== null && c !== undefined));
+  return node;
+}
+const button = (label, cls, onclick, props) => el("button", { type: "button", class: cls, onclick, ...props }, label);
+const filmById = id => FILMS.find(f => f.id === id);
+const ratingInfo = id => RATINGS.find(r => r[0] === id);
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let toastTimer;
+function say(text) {
+  $("toast").textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $("toast").textContent = ""; }, 4500);
+}
+
+/* ===== STORAGE =====
+   GitHub Pages shares one storage between all projects of an account,
+   so everything here uses its own "filmmap" key. */
+
+const KEY = "filmmap.v1";
+const ALL_EVIDENCE = EVIDENCE.slice();
+let state;
+
+function freshState() {
+  return { slots: copyOf(SLOTS), recipes: copyOf(START_RECIPES), ratings: copyOf(START_RATINGS), view: "C2", replaced: [] };
+}
+
+const isObject = v => v !== null && typeof v === "object" && !Array.isArray(v);
+const words = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+function need(ok, what) { if (!ok) throw new Error(what); }
+
+// Reads one slot or recipe and keeps only what the app knows. Throws if something is wrong.
+function cleanItem(raw, id, isRecipe) {
+  need(isObject(raw) && isObject(raw.s) && filmById(raw.film), "item");
+  const s = {};
+  for (const d of SETTINGS) {
+    const v = raw.s[d.key];
+    if (d.type === "number") {
+      need(typeof v === "number" && v >= d.min && v <= d.max && Number.isInteger(v / d.step), d.label);
+      s[d.key] = v;
+    } else if (d.type === "wb") {
+      const k = raw.s.kelvin;
+      if (k === null || k === undefined) { need(WB_PRESETS.includes(v), d.label); s.wb = v; s.kelvin = null; }
+      else { need(Number.isInteger(k) && k >= 2500 && k <= 10000, d.label); s.wb = k + "K"; s.kelvin = k; }
+    } else if (d.type === "grain") {
+      need(GRAINS.includes(v), d.label); s[d.key] = v;
+    } else {
+      const empty = d.canBeEmpty && (v === "" || v === null || v === undefined);
+      need(empty || d.options.some(o => o[0] === v), d.label);
+      s[d.key] = empty ? "" : v;
+    }
+  }
+  const item = { id, name: words(raw.name, 60), use: words(raw.use, 120), film: raw.film, s, start: words(raw.start, 120) };
+  if (isRecipe) item.note = words(raw.note, 500);
+  return item;
+}
+
+function cleanState(raw) {
+  need(isObject(raw) && Array.isArray(raw.slots) && Array.isArray(raw.recipes) && isObject(raw.ratings), "shape");
+  const slots = SLOTS.map(d => cleanItem(raw.slots.find(x => isObject(x) && x.id === d.id), d.id, false));
+  const seen = new Set();
+  const recipes = raw.recipes.map(x => {
+    need(isObject(x) && /^r[a-z0-9]{1,30}$/.test(x.id) && !seen.has(x.id), "recipe");
+    seen.add(x.id);
+    return cleanItem(x, x.id, true);
+  });
+  const ratings = {};
+  for (const { id } of [...slots, ...recipes]) {
+    if (!Object.hasOwn(raw.ratings, id)) continue;
+    need(isObject(raw.ratings[id]), "ratings");
+    for (const f of FILMS) {
+      if (!Object.hasOwn(raw.ratings[id], f.id)) continue;
+      const r = raw.ratings[id][f.id];
+      need(isObject(r) && (r.rating === null || ratingInfo(r.rating)), "rating");
+      (ratings[id] = ratings[id] || {})[f.id] = { rating: r.rating, note: words(r.note, 300) };
+    }
+  }
+  const view = [...slots, ...recipes].some(x => x.id === raw.view) ? raw.view : "C2";
+  const replaced = SLOTS.map(d => d.id).filter(id => Array.isArray(raw.replaced) && raw.replaced.includes(id));
+  return { slots, recipes, ratings, view, replaced };
+}
+
+function load() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    if (raw === null) return freshState();
+    return cleanState(JSON.parse(raw));
+  } catch (e) {
+    // Never throw away something unreadable: keep a copy next to it.
+    try { if (raw) localStorage.setItem(KEY + ".unreadable", raw); } catch (e2) { /* storage is off */ }
+    setTimeout(() => say("Your saved data could not be read, so the app started fresh. Restore a backup if you have one."), 300);
+    return freshState();
+  }
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { say("This could not be saved on your phone. Save a backup now."); }
+}
+
+// A slot that got another recipe loses its "Proven pair" notes.
+function syncEvidence() {
+  EVIDENCE.splice(0, EVIDENCE.length, ...ALL_EVIDENCE.filter(e => !state.replaced.includes(e.slot)));
+}
+
+const isSlot = item => state.slots.includes(item);
+const getItem = id => state.slots.find(x => x.id === id) || state.recipes.find(x => x.id === id);
+const nameOf = item => item.name.trim() || (isSlot(item) ? item.id : "Unnamed recipe");
+const labelOf = item => (isSlot(item) ? item.id : nameOf(item));
+const ratingOf = (id, film) => (state.ratings[id] && state.ratings[id][film]) || { rating: null, note: "" };
+function setRating(id, film, change) {
+  const next = { ...ratingOf(id, film), ...change };
+  const group = state.ratings[id] || (state.ratings[id] = {});
+  if (next.rating || next.note.trim()) group[film] = next; else delete group[film];
+  if (!Object.keys(group).length) delete state.ratings[id];
+  save();
+}
+
+/* ===== MAP ===== */
+
+const filmButtons = {};
+let openFilm = null;
+
+// The owner's rating always beats the rules.
+function verdict(film, item) {
+  const rules = judge(film, item);
+  const rating = ratingOf(item.id, film.id).rating;
+  const shown = rating ? (rating === "no" ? "clashes" : "fits") : rules.state;
+  return { rules, rating, shown, wordsFor: rating ? ratingInfo(rating)[3] : STATE_WORDS[rules.state] };
+}
+
+function buildMap() {
+  for (const f of FILMS) {
+    const b = button("", "film", () => tapFilm(f.id), { style: `left:${(f.x / MAP_WIDTH) * 100}%;top:${f.y}px` });
+    b.append(el("span", { class: "dot" }), el("span", {}, f.name), el("span", { class: "mark" }));
+    filmButtons[f.id] = b;
+    $("map").append(b);
+  }
+  $("more").addEventListener("click", chooseRecipe);
+}
+
+function drawMap() {
+  const item = getItem(state.view);
+  $("slotButtons").replaceChildren(...state.slots.map(sl =>
+    el("button", { type: "button", class: "slot", "aria-pressed": String(sl === item), onclick: () => show(sl.id) }, el("b", {}, sl.id), el("span", {}, nameOf(sl)))));
+  $("showing").replaceChildren(...(isSlot(item) ? [item.use] : [el("b", {}, nameOf(item)), item.use ? " " + item.use : ""]));
+  $("more").setAttribute("aria-pressed", String(!isSlot(item)));
+  for (const f of FILMS) {
+    const v = verdict(f, item), b = filmButtons[f.id];
+    b.dataset.state = v.shown;
+    b.dataset.own = String(v.rules.own);
+    b.setAttribute("aria-pressed", String(openFilm === f.id));
+    b.setAttribute("aria-label", `${f.name}: ${v.wordsFor}${v.rules.own ? ", own film" : ""}`);
+    b.querySelector(".mark").textContent = v.rating ? ratingInfo(v.rating)[2] : "";
+  }
+  drawPanel();
+}
+
+function show(id) {
+  state.view = id;
+  save();
+  drawMap();
+}
+
+function tapFilm(id) {
+  openFilm = openFilm === id ? null : id;
+  drawMap();
+  if (!openFilm) return;
+  // Only scroll when the start of the explanation is hidden, and only as far as needed.
+  const box = $("panel").getBoundingClientRect();
+  const visibleTo = document.querySelector(".tabs").getBoundingClientRect().top - 12;
+  const hiddenBy = box.top + Math.min(box.height, 170) - visibleTo;
+  if (hiddenBy > 0) scrollBy({ top: hiddenBy, behavior: calm() ? "auto" : "smooth" });
+}
+
+function drawPanel() {
+  const panel = $("panel");
+  if (!openFilm) {
+    const sample = (st, own, text) => el("li", {}, el("span", { class: "film", "data-state": st, "data-own": String(own), "aria-hidden": "true" }, el("span", { class: "dot" })), text);
+    panel.replaceChildren(
+      el("h2", {}, "Tap a film to see why"),
+      el("ul", { class: "key" }, sample("fits", false, "Fits"), sample("try", false, "Worth a try"), sample("clashes", false, "Clashes"), sample("fits", true, "The recipe's own film")));
+    return;
+  }
+  const film = filmById(openFilm), item = getItem(state.view), v = verdict(film, item);
+  const agree = (v.shown === v.rules.state);
+  const rulesLine = !v.rating ? null
+    : el("p", { class: "rules" }, `${v.rules.state === "try" ? "The rules say" : agree ? "The rules agree" : "The rules disagree"}: ${STATE_WORDS[v.rules.state]}.`);
+  const reasons = v.rules.reasons.map(r => {
+    const [cls, mark, spoken] = r.points > 0 ? ["sign plus", "+", "Plus"] : r.points < 0 ? ["sign", "\u2212", "Minus"] : ["sign", "\u00B7", "Neutral"];
+    return el("li", {}, el("span", { class: cls, role: "img", "aria-label": spoken }, mark), el("div", {}, el("p", {}, r.text), el("small", {}, r.setting)));
+  });
+  const rate = RATINGS.map(([id, label, mark]) => button(`${mark} ${label}`, "choice", () => {
+    setRating(item.id, film.id, { rating: v.rating === id ? null : id });
+    drawMap();
+    $("panel").querySelector(`[data-rate="${id}"]`).focus({ preventScroll: true });
+  }, { "data-rate": id, "aria-pressed": String(v.rating === id), "aria-label": label }));
+  const note = el("textarea", { id: "note", rows: "2", maxlength: "300", placeholder: "For example: great with red neon", oninput: e => { setRating(item.id, film.id, { note: e.target.value }); grow(e.target); } });
+  note.value = ratingOf(item.id, film.id).note;
+  panel.replaceChildren(...[
+    el("h2", {}, `${labelOf(item)} with ${film.name}: ${v.wordsFor}`), rulesLine,
+    el("ul", { class: "reasons" }, reasons),
+    el("div", { class: "choices", role: "group", "aria-label": "Your rating" }, rate),
+    el("label", { for: "note" }, "Your note"), note].filter(Boolean));
+  grow(note);
+}
+
+function grow(area) {
+  if (!area.offsetParent) return; // hidden: it has no size yet
+  area.style.height = "auto";
+  area.style.height = area.scrollHeight + 2 + "px";
+}
+
+async function chooseRecipe() {
+  const id = await ask({
+    title: "Show a saved recipe",
+    text: state.recipes.length ? "" : "You have no saved recipes yet. Add one in Recipes.",
+    options: state.recipes.map(r => [nameOf(r), r.id, r.id === state.view ? "main" : ""])
+  });
+  if (id) show(id);
+}
+
+/* ===== SLOTS AND RECIPES ===== */
+
+const openCards = new Set();
+
+const valueText = (item, d) => {
+  const v = item.s[d.key];
+  if (d.type === "number") return sg(v);
+  if (d.type === "wb" || d.type === "grain") return v;
+  const o = d.options.find(x => x[0] === v);
+  return o ? o[1] : "";
+};
+
+function changed(item) {
+  save();
+  const card = document.querySelector(`[data-card="${item.id}"]`);
+  if (card) card.drawHead();
+  drawMap();
+}
+
+// One line in a card. Tapping it opens the plain explanation and the control.
+function row(item, label, read, explain, control) {
+  const value = el("span", { class: "value" });
+  const body = el("div", { class: "rowbody", hidden: true });
+  const update = () => { const t = read(); value.textContent = t || "Not set"; value.classList.toggle("none", !t); };
+  const head = el("button", { type: "button", class: "rowhead", "aria-expanded": "false" }, el("span", { class: "name" }, label), value, el("span", { class: "chev" }));
+  const toggle = open => {
+    head.setAttribute("aria-expanded", String(open));
+    body.hidden = !open;
+    if (!open) return;
+    body.replaceChildren(...[...explain.map(t => el("p", {}, t)), control(() => { update(); changed(item); }),
+      isSlot(item) ? el("p", { class: "fine" }, "Changes the app only, not the camera.") : null].filter(Boolean));
+    body.querySelectorAll("textarea").forEach(grow);
+  };
+  head.addEventListener("click", () => {
+    const open = body.hidden;
+    head.closest(".card").querySelectorAll(".row").forEach(r => r.toggle(false));
+    toggle(open);
+  });
+  const node = el("div", { class: "row" }, head, body);
+  node.toggle = toggle;
+  update();
+  return node;
+}
+
+function textControl(item, key, label, max, long) {
+  return done => {
+    const field = el(long ? "textarea" : "input", { maxlength: String(max), "aria-label": label, enterkeyhint: long ? "enter" : "done", autocomplete: "off" });
+    field.value = item[key];
+    field.addEventListener("input", () => { item[key] = field.value; if (long) grow(field); done(); });
+    if (!long) field.addEventListener("keydown", e => { if (e.key === "Enter") field.blur(); });
+    return field;
+  };
+}
+
+function pickControl(options, read, write, label) {
+  return done => {
+    const box = el("div", { class: "choices", role: "group", "aria-label": label });
+    const mark = () => [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", String(options[i][0] === read())));
+    box.append(...options.map(([v, text]) => button(text, "choice", () => { write(v); mark(); done(); })));
+    mark();
+    return box;
+  };
+}
+
+function listControl(options, read, write, label) {
+  return done => {
+    const list = el("select", { "aria-label": label }, options.map(([v, text]) => el("option", { value: v }, text)));
+    list.value = read();
+    list.addEventListener("change", () => { write(list.value); done(); });
+    return list;
+  };
+}
+
+function numberControl(item, d) {
+  return done => {
+    const out = el("output", { "aria-live": "polite" });
+    const step = dir => { item.s[d.key] = Math.min(d.max, Math.max(d.min, item.s[d.key] + dir * d.step)); draw(); done(); };
+    const less = button("\u2212", "", () => step(-1), { "aria-label": `${d.label} lower` });
+    const more = button("+", "", () => step(1), { "aria-label": `${d.label} higher` });
+    const draw = () => { const v = item.s[d.key]; out.textContent = sg(v); less.disabled = v <= d.min; more.disabled = v >= d.max; };
+    draw();
+    return el("div", { class: "stepper" }, less, out, more);
+  };
+}
+
+function wbControl(item) {
+  return done => {
+    const s = item.s;
+    const setKelvin = k => { s.kelvin = k; s.wb = k + "K"; };
+    const field = el("input", { inputmode: "numeric", maxlength: "5", "aria-label": "Kelvin", enterkeyhint: "done", autocomplete: "off" });
+    const limit = k => Math.min(10000, Math.max(2500, k));
+    const step = dir => { setKelvin(limit(s.kelvin + dir * 50)); field.value = s.kelvin; done(); };
+    field.addEventListener("input", () => { const k = Number(field.value); if (Number.isInteger(k) && k >= 2500 && k <= 10000) { setKelvin(k); done(); } });
+    field.addEventListener("change", () => { const k = Math.round(Number(field.value)); if (k > 0) setKelvin(limit(k)); field.value = s.kelvin; done(); });
+    field.addEventListener("keydown", e => { if (e.key === "Enter") field.blur(); });
+    const kelvinBox = el("div", { class: "stepper" }, button("\u2212", "", () => step(-1), { "aria-label": "Lower Kelvin" }), field, button("+", "", () => step(1), { "aria-label": "Higher Kelvin" }));
+    const draw = () => { kelvinBox.hidden = s.kelvin === null; field.value = s.kelvin === null ? "" : s.kelvin; };
+    const list = listControl([...WB_PRESETS.map(p => [p, p]), ["K", "Kelvin (2500K to 10000K)"]], () => (s.kelvin === null ? s.wb : "K"), v => {
+      if (v === "K") setKelvin(5500); else { s.wb = v; s.kelvin = null; }
+      draw();
+    }, "White balance")(done);
+    draw();
+    return el("div", { class: "stack" }, list, kelvinBox);
+  };
+}
+
+function grainControl(item) {
+  return done => {
+    const s = item.s;
+    const strength = () => s.grain.split(", ")[0], size = () => s.grain.split(", ")[1] || null;
+    let lastSize = size() || "Small";
+    const sizes = pickControl([["Small", "Small"], ["Large", "Large"]], size, v => { lastSize = v; s.grain = strength() + ", " + v; }, "Grain size")(done);
+    const redraw = () => { sizes.hidden = s.grain === "Off"; [...sizes.children].forEach(b => b.setAttribute("aria-pressed", String(b.textContent === size()))); };
+    const strengths = pickControl(LEVELS, strength, v => { s.grain = v === "Off" ? "Off" : v + ", " + lastSize; redraw(); }, "Grain strength")(done);
+    redraw();
+    return el("div", { class: "stack" }, strengths, sizes);
+  };
+}
+
+function settingRow(item, d) {
+  const range = d.type === "number" ? [`From ${sg(d.min)} to ${sg(d.max)}.`] : [];
+  const control = d.type === "number" ? numberControl(item, d) : d.type === "wb" ? wbControl(item) : d.type === "grain" ? grainControl(item)
+    : pickControl(d.options, () => item.s[d.key], v => { item.s[d.key] = v; }, d.label);
+  return row(item, d.label, () => valueText(item, d), [[d.text, ...range].join(" ")], control);
+}
+
+function makeCard(item) {
+  const slot = isSlot(item);
+  const wordsBox = el("div", { class: "words" });
+  const head = el("button", { type: "button", class: "cardhead" }, slot ? el("div", { class: "badge" }, item.id) : null, wordsBox, el("span", { class: "chev" }));
+  const body = el("div", {},
+    row(item, "Name", () => item.name, [], textControl(item, "name", "Name", 60)),
+    row(item, "What it's for", () => item.use, [], textControl(item, "use", "What it's for", 120)),
+    row(item, "Film", () => filmById(item.film).name, slot ? ["The film dial on C uses this film. Any other position replaces only the film. All other settings stay."] : [],
+      listControl(FILMS.map(f => [f.id, f.name]), () => item.film, v => { item.film = v; }, "Film")),
+    SETTINGS.map(d => settingRow(item, d)),
+    row(item, "Starting exposure", () => item.start, [], textControl(item, "start", "Starting exposure", 120)),
+    slot ? null : row(item, "Note", () => item.note, [], textControl(item, "note", "Note", 500, true)),
+    slot ? null : el("div", { class: "actions" },
+      button("Show on map", "btn main", () => { state.view = item.id; save(); openTab("map", true); }),
+      button("Duplicate", "btn", () => duplicate(item)),
+      button("Delete", "btn", () => removeRecipe(item))));
+  const card = el("article", { class: "card", "data-card": item.id }, head, body);
+  card.drawHead = () => wordsBox.replaceChildren(...[el("b", {}, nameOf(item)), item.use ? el("span", {}, item.use) : null, el("span", {}, filmById(item.film).name)].filter(Boolean));
+  const setOpen = open => { head.setAttribute("aria-expanded", String(open)); body.hidden = !open; };
+  head.addEventListener("click", () => {
+    const open = body.hidden;
+    if (open) openCards.add(item.id); else openCards.delete(item.id);
+    setOpen(open);
+  });
+  card.drawHead();
+  setOpen(openCards.has(item.id));
+  return card;
+}
+
+const drawSlots = () => $("slotCards").replaceChildren(...state.slots.map(makeCard));
+const drawRecipes = () => $("recipeCards").replaceChildren(...(state.recipes.length ? state.recipes.map(makeCard) : [el("p", { class: "lead" }, "No saved recipes yet.")]));
+function drawAll() { syncEvidence(); drawMap(); drawSlots(); drawRecipes(); }
+
+const newId = () => { let id; do { id = "r" + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); } while (getItem(id)); return id; };
+
+function placeRecipe(recipe, index) {
+  state.recipes.splice(index, 0, recipe);
+  save();
+  openCards.add(recipe.id);
+  drawRecipes();
+  const card = document.querySelector(`[data-card="${recipe.id}"]`);
+  card.querySelector(".row").toggle(true);
+  scrollTo({ top: card.getBoundingClientRect().top + scrollY - 70, behavior: calm() ? "auto" : "smooth" });
+  const field = card.querySelector("input");
+  field.focus({ preventScroll: true });
+  field.select();
+}
+
+function addRecipe() {
+  placeRecipe({ id: newId(), name: "New recipe", use: "", film: "provia",
+    s: { dr: 100, wb: "Auto", kelvin: null, r: 0, b: 0, highlights: 0, shadows: 0, color: 0, sharpness: 0, nr: 0, clarity: 0, grain: "Off", cce: "Off", fxBlue: "Off", portraitEnhancer: "Off" },
+    start: "", note: "" }, 0);
+}
+
+function duplicate(item) {
+  placeRecipe({ ...copyOf(item), id: newId(), name: (nameOf(item).slice(0, 55) + " copy") }, state.recipes.indexOf(item) + 1);
+}
+
+async function removeRecipe(item) {
+  const yes = await ask({ title: `Delete ${nameOf(item)}?`, text: "Its settings, ratings and notes will be gone from the app.", options: [["Delete", "yes", "main"]] });
+  if (!yes) return;
+  state.recipes.splice(state.recipes.indexOf(item), 1);
+  delete state.ratings[item.id];
+  openCards.delete(item.id);
+  if (state.view === item.id) state.view = "C2";
+  save();
+  drawAll();
+  say("Deleted.");
+}
+
+/* ===== BACKUP ===== */
+
+const backupText = () => JSON.stringify({ app: "film-map", version: 1, savedAt: new Date().toISOString(), data: state }, null, 1);
+
+async function saveBackup() {
+  const d = new Date(), two = n => String(n).padStart(2, "0");
+  const file = new File([backupText()], `film-map-backup-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.json`, { type: "application/json" });
+  if (!(navigator.canShare && navigator.canShare({ files: [file] }))) return say("Sharing a file does not work here. Use Copy as text.");
+  try { await navigator.share({ files: [file] }); }
+  catch (e) { if (e.name !== "AbortError") say("Sharing did not work. Use Copy as text."); }
+}
+
+async function copyBackup() {
+  const text = backupText();
+  try { await navigator.clipboard.writeText(text); say("Copied. Paste it somewhere safe, like Notes."); }
+  catch (e) {
+    const area = el("textarea", { rows: "8", readonly: "", "aria-label": "Backup text", onfocus: ev => ev.target.select() });
+    area.value = text;
+    ask({ title: "Copy this text", text: "Tap the text, then choose Copy.", body: area });
+  }
+}
+
+function readBackup(text) {
+  const raw = JSON.parse(text.trim());
+  need(isObject(raw) && raw.app === "film-map" && raw.version === 1, "not a backup");
+  return { data: cleanState(raw.data), when: new Date(raw.savedAt) };
+}
+
+async function restoreBackup() {
+  const text = await ask({ title: "Restore a backup", text: "Choose the backup file, or paste the text you copied.", body: done => {
+    const file = el("input", { type: "file", accept: ".json,application/json,text/plain", "aria-label": "Choose a file", onchange: async e => { const f = e.target.files[0]; if (f) done(await f.text().catch(() => "unreadable")); } });
+    const area = el("textarea", { rows: "3", placeholder: "Or paste the text here", "aria-label": "Backup text", autocapitalize: "off", autocorrect: "off", spellcheck: "false", oninput: () => { use.disabled = !area.value.trim(); } });
+    const use = button("Check this text", "btn", () => done(area.value), { disabled: true });
+    return el("div", { class: "stack" }, el("div", { class: "btn main filebtn" }, "Choose a file", file), area, use);
+  } });
+  if (!text) return;
+  let backup;
+  try { backup = readBackup(text); }
+  catch (e) { return ask({ title: "This is not a Film Map backup", text: "The file is damaged or comes from something else. Nothing was changed.", cancel: "OK" }); }
+  const count = Object.values(backup.data.ratings).reduce((n, g) => n + Object.keys(g).length, 0);
+  const when = isNaN(backup.when) ? "" : `Saved on ${backup.when.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. `;
+  const yes = await ask({ title: "Replace everything in the app?",
+    text: `${when}It has 4 slots, ${backup.data.recipes.length} saved ${backup.data.recipes.length === 1 ? "recipe" : "recipes"} and ${count} ${count === 1 ? "film" : "films"} with a rating or note.\n\nWhat is in the app now will be replaced.`,
+    options: [["Replace everything", "yes", "main"]] });
+  if (!yes) return;
+  state = backup.data;
+  openFilm = null;
+  openCards.clear();
+  save();
+  drawAll();
+  say("Backup restored.");
+}
+
+/* ===== QUESTIONS (bottom sheet) ===== */
+
+let closeSheet = null;
+function ask({ title, text, options = [], body, cancel = "Cancel" }) {
+  if (closeSheet) closeSheet(null);
+  const sheet = $("sheet");
+  return new Promise(resolve => {
+    const done = value => {
+      if (closeSheet !== done) return;
+      closeSheet = null;
+      if (sheet.open) sheet.close();
+      resolve(value);
+    };
+    closeSheet = done;
+    const extra = typeof body === "function" ? body(done) : body;
+    sheet.replaceChildren(...[
+      el("h2", { id: "sheetTitle", tabindex: "-1" }, title),
+      text ? el("p", { class: "text" }, text) : null,
+      extra ? el("div", { class: "stack" }, extra) : null,
+      el("div", { class: "stack" }, options.map(([label, value, cls]) => button(label, "btn " + cls, () => done(value))), button(cancel, "btn plain", () => done(null)))
+    ].filter(Boolean));
+    sheet.showModal();
+    $("sheetTitle").focus({ preventScroll: true });
+  });
+}
+$("sheet").addEventListener("cancel", e => { e.preventDefault(); if (closeSheet) closeSheet(null); });
+$("sheet").addEventListener("click", e => { // a tap on the dark area above the sheet
+  if (e.target === $("sheet") && e.clientY < $("sheet").getBoundingClientRect().top && closeSheet) closeSheet(null);
+});
+
+/* ===== TABS AND START ===== */
+
+const scrolls = { map: 0, slots: 0, recipes: 0 };
+let tab = "map", slotShown = null;
+
+function openTab(name, toTop) {
+  scrolls[tab] = scrollY;
+  tab = name;
+  for (const t of Object.keys(scrolls)) $("tab-" + t).hidden = t !== name;
+  document.querySelectorAll(".tabs button").forEach(b => (b.dataset.tab === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  if (name === "map") drawMap();
+  // Slots opens on the slot that is on the map.
+  if (name === "slots" && slotShown !== state.view && isSlot(getItem(state.view))) {
+    slotShown = state.view;
+    state.slots.forEach(s => openCards.delete(s.id));
+    openCards.add(slotShown);
+    drawSlots();
+    scrolls.slots = 0;
+  }
+  scrollTo(0, toTop ? 0 : scrolls[name]);
+}
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => openTab(b.dataset.tab, b.dataset.tab === tab)));
+$("addRecipe").addEventListener("click", addRecipe);
+$("saveBackup").addEventListener("click", saveBackup);
+$("copyBackup").addEventListener("click", copyBackup);
+$("restoreBackup").addEventListener("click", restoreBackup);
+
+const installed = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+$("hint").hidden = installed;
+if (installed && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+state = load();
+buildMap();
+drawAll();
+openTab("map", true);
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
